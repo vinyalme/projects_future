@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pilote o drone laranja</title>
+<meta name="claude:search" content="Simulador simples de drone em 3D. Você pilota um quadricóptero laranja com joysticks na tela, teclado ou controle, desvia de blocos e passa por argolas.">
+<style>
+:root{--bg:#e8eef2;--tx:#14222c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14222c;--tx:#e8eef2}}
+:root[data-theme="dark"]{--bg:#14222c;--tx:#e8eef2}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif;display:flex;flex-direction:column}
+header{padding:12px 16px}h1{font-size:18px;margin:0 0 4px}p{margin:0}
+#w{flex:1;min-height:0;position:relative}#v{position:absolute;inset:0;overflow:hidden}.j{position:absolute;bottom:16px;width:110px;height:110px;border-radius:50%;background:#0004;touch-action:none;user-select:none}.j i{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:#f26a0f;pointer-events:none}.l{left:16px}.r{right:16px}
+button{margin:12px auto;padding:10px 22px;border:0;border-radius:8px;background:#f26a0f;color:#14222c;font:600 15px system-ui}
+</style></head><body>
+<header><h1>Pilote o drone laranja</h1><p>Esquerdo: subir, descer e girar. Direito: mover. Teclado: W A S D e setas. Passe pela argola amarela. São 5 etapas.</p><p id="i"></p></header>
+<div id="w"><div id="v"></div><div class="j l"><i></i></div><div class="j r"><i></i></div></div>
+<button id="b">Recomeçar</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const v=document.getElementById('v');
+try{
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(devicePixelRatio);v.appendChild(R.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(40,1,.1,100),D=new THREE.Group();S.add(D);
+S.add(new THREE.HemisphereLight(0xffffff,0x445566,.9));const L=new THREE.DirectionalLight(0xffffff,.6);L.position.set(3,5,4);S.add(L);
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.45}),O=M(0xf26a0f),K=M(0x22262a);
+function add(g,m,x,y,z,p=D){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
+const B=(a,b,c)=>new THREE.BoxGeometry(a,b,c),Y=(r,h)=>new THREE.CylinderGeometry(r,r,h,32);
+const body=add(new THREE.SphereGeometry(1,32,20),O,0,0,0);body.scale.set(.6,.32,1.05);
+add(B(.6,.12,1),K,0,-.26,0);
+const props=[];
+for(const [sx,sz] of [[1,1],[-1,1],[1,-1],[-1,-1]]){
+ const x=sx*1.45,z=sz*1.15,x0=sx*.4,z0=sz*.5,dx=x-x0,dz=z-z0;
+ add(B(Math.hypot(dx,dz),.13,.18),O,(x+x0)/2,0,(z+z0)/2).rotation.y=-Math.atan2(dz,dx);
+ add(Y(.17,.3),K,x,.05,z);
+ const p=new THREE.Group();p.position.set(x,.25,z);D.add(p);
+ add(B(1.25,.02,.12),K,0,0,0,p);add(Y(.06,.08),O,0,0,0,p);
+ p.rotation.y=sx*sz*.7;props.push([p,sx*sz]);
+ add(Y(.04,.4),K,x,-.28,z);
+}
+add(B(.36,.3,.22),K,0,-.12,1.08);
+add(Y(.11,.1),M(0x335577),0,-.12,1.23).rotation.x=Math.PI/2;
+add(Y(.09,.06),M(0x335577),0,-.34,-.2);
+const sky=0x9fd0ee;R.setClearColor(sky);S.fog=new THREE.Fog(sky,30,90);
+const G=new THREE.Mesh(new THREE.PlaneGeometry(200,200),M(0x5f8f55));G.rotation.x=-Math.PI/2;S.add(G);
+S.add(new THREE.GridHelper(200,100,0x4a7342,0x4a7342));
+let boxes=[],rings=[],stage=0,time=0,started=false,done=false,msg='',until=0;const course=new THREE.Group();S.add(course);
+function build(){course.clear();boxes=[];const n=stage+3,r=2.2-stage*.22,pts=[];
+ for(let i=0;i<n;i++)pts.push([Math.sin(i*1.7+stage)*(2+stage*1.2),3+(i%2)*stage*.8,-10-i*9]);
+ rings=pts.map(([x,y,z])=>{const o=add(new THREE.TorusGeometry(r,.16,10,32),M(0xffffff),x,y,z,course);o.userData={x,r};return o});
+ if(stage)for(let i=0;i<n-1;i++){const a=pts[i],b=pts[i+1],x=(a[0]+b[0])/2,h=(a[1]+b[1])/2+3,z=(a[2]+b[2])/2,gap=5-stage*.6;
+  for(const side of stage>2?[-1,1]:[i%2?1:-1]){add(B(2,h,2),M(0x8a97a3),x+side*gap,h/2,z,course);boxes.push([x+side*gap,z,h])}}}
+D.scale.set(.5,.5,.5);
+const G0=.25,p=new THREE.Vector3(0,G0,0),vel=new THREE.Vector3(),keys={},st=[[0,0],[0,0]];let yaw=0,next=0;
+const info=document.getElementById('i');
+onkeydown=ev=>{keys[ev.code]=1;if(ev.code.startsWith('Arrow'))ev.preventDefault()};onkeyup=ev=>keys[ev.code]=0;onblur=()=>{for(const k in keys)keys[k]=0};
+document.querySelectorAll('.j').forEach((j,n)=>{const k=j.firstChild;
+ const set=(x,y)=>{st[n]=[x,y];k.style.transform=`translate(${x*35}px,${-y*35}px)`};
+ const mv=ev=>{const r=j.getBoundingClientRect();let x=(ev.clientX-r.left-r.width/2)/45,y=-(ev.clientY-r.top-r.height/2)/45;const m=Math.max(1,Math.hypot(x,y));set(x/m,y/m)};
+ j.onpointerdown=ev=>{j.setPointerCapture(ev.pointerId);mv(ev)};
+ j.onpointermove=ev=>{if(j.hasPointerCapture(ev.pointerId))mv(ev)};
+ j.onpointerup=j.onpointercancel=j.onlostpointercapture=()=>set(0,0)});
+const reset=()=>{p.set(0,G0,0);vel.set(0,0,0);yaw=0;next=0};
+const restart=()=>{stage=0;time=0;started=done=false;msg='';build();reset()};restart();
+document.getElementById('b').onclick=restart;
+function size(){const w=v.clientWidth,h=v.clientHeight;R.setSize(w,h);C.aspect=w/h;C.fov=w<h?70:55;C.updateProjectionMatrix()}
+new ResizeObserver(size).observe(v);size();
+const cl=x=>Math.max(-1,Math.min(1,x)),dz=x=>Math.abs(x||0)<.12?0:x,k=(a,b)=>(keys[a]?1:0)-(keys[b]?1:0);
+let last=performance.now();
+(function loop(now){requestAnimationFrame(loop);const t=Math.min(.05,Math.max(0,((now||last)-last)/1000));last=now||last;
+let g=null;try{g=[...navigator.getGamepads()].find(x=>x)}catch(_){}
+const ax=n=>g?dz(g.axes[n]):0;
+const turn=cl(st[0][0]+k('KeyD','KeyA')+ax(0)),up=cl(st[0][1]+k('KeyW','KeyS')-ax(1)),side=cl(st[1][0]+k('ArrowRight','ArrowLeft')+ax(2)),fw=cl(st[1][1]+k('ArrowUp','ArrowDown')-ax(3));
+yaw-=turn*2*t;
+const sn=Math.sin(yaw),cs=Math.cos(yaw),f=Math.min(1,3*t);
+vel.x+=((-sn*fw+cs*side)*9-vel.x)*f;vel.z+=((-cs*fw-sn*side)*9-vel.z)*f;vel.y+=(up*5-vel.y)*f;
+p.addScaledVector(vel,t);
+if(p.y<G0){p.y=G0;vel.set(vel.x*.8,0,vel.z*.8)}p.y=Math.min(30,p.y);
+if(!done){if(up||turn||fw||side)started=true;if(started)time+=t}
+rings.forEach((o,n)=>{if(stage>1)o.position.x=o.userData.x+Math.sin(last/900+n)*(stage-1)*.9;o.material.color.setHex(n<next?0x2fbf5b:n==next?0xffd21f:0xffffff)});
+const say=m=>{msg=m;until=last+2500};
+if(boxes.some(([x,z,h])=>Math.abs(p.x-x)<1.5&&Math.abs(p.z-z)<1.5&&p.y<h+.3)){say('Bateu! Tente a etapa de novo.');reset()}
+if(!done&&next<rings.length&&p.distanceTo(rings[next].position)<rings[next].userData.r-.2&&++next==rings.length){
+ if(stage<4){stage++;say('Etapa concluída!');build();reset()}else done=true}
+D.position.copy(p);D.rotation.set(-fw*.25,yaw+Math.PI,side*.25,'YXZ');D.rotation.x=fw*.25;D.rotation.z=side*.25;
+if(p.y>G0||up>0)props.forEach(([q,d])=>q.rotation.y+=40*t*d);
+C.position.set(p.x+sn*7,p.y+2.5,p.z+cs*7);C.lookAt(p.x,p.y,p.z);
+info.textContent=done?`Você venceu as 5 etapas em ${time.toFixed(1)} s!`:`Etapa ${stage+1}/5 | Argolas ${next}/${rings.length} | ${time.toFixed(1)} s${last<until?' | '+msg:''}`;
+R.render(S,C)})();
+}catch(err){v.textContent='Não foi possível abrir o 3D neste aparelho. Tente em outro navegador.';}
+</script></body></html>
